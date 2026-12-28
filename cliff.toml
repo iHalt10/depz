@@ -1,0 +1,71 @@
+# NOTE: git-cliff configuration. depz follows Semantic Versioning; while 0.x, a breaking change raises 0.Y and a feature or fix raises 0.y.Z.
+
+[changelog]
+header = """
+# Changelog
+All notable changes to this project will be documented in this file.
+This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
+<!-- git-cliff: end of header -->
+"""
+header_marker = "<!-- git-cliff: end of header -->"
+body = """
+{% if version %}\
+## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{% if previous.version %}
+<small>Compare: `git log {{ previous.version }}..{{ version }}`</small>
+{% endif %}
+{% for entry in commits | commit_groups(groups=commit_parsers_groups) %}
+### {{ entry.group | striptags | trim }}
+{% for commit in entry.commits %}
+<a id="{{ commit.id }}"></a>
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }}
+{{ "  " }}- Commit: {{ commit.id | truncate(length=7, end="") }}
+{{ "  " }}- Author: {{ commit.author.name }}
+{%- for f in commit.footers %}
+{%- if f.token == "Closes" %}
+{{ "  " }}- Closes: {{ f.value }}
+{%- elif f.token == "Revert-Hash" %}
+{{ "  " }}- [Jump to the reverted commit](#{{ f.value }})
+{%- endif %}
+{%- endfor %}
+{% endfor %}
+{% endfor %}
+{% set notes = commits | filter(attribute="breaking", value=true) %}
+{% if notes | length > 0 %}
+### BREAKING CHANGE
+{% for c in notes %}
+#### Note {{ loop.index }}: {{ c.message | upper_first }}
+{{ c.breaking_description }}
+{% endfor %}
+{% endif %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+require_conventional = true
+tag_pattern = "v[0-9].*"
+protect_breaking_commits = true
+commit_parsers = [
+    { message = "^feat", group = "<!-- 0 -->Features" },
+    { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
+    { message = "^perf", group = "<!-- 2 -->Performance Improvements" },
+    { message = "^refactor", group = "<!-- 3 -->Code Refactoring" },
+    { message = "^revert", group = "<!-- 4 -->Revert" },
+    { message = "^build", group = "<!-- 5 -->Build" },
+    { message = "^chore\\(release\\)", skip = true },
+    { message = "^(docs|test|chore|style|ci)", skip = true },
+]
+filter_commits = false
+fail_on_unmatched_commit = true
+sort_commits = "oldest"
+
+[bump]
+features_always_bump_minor = false
+breaking_always_bump_major = false
+initial_tag = "v0.1.0"
+no_increment_regex = "^(docs|test|chore|style|ci)$"
